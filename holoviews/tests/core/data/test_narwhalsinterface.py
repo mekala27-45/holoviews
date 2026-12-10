@@ -202,6 +202,20 @@ class PolarsNarwhalsInterfaceTests(BaseNarwhalsInterfaceTests):
     narwhals_backend = "polars"
     force_sort = True
 
+    def test_aggregate_preserves_row_index_named_dimensions(self):
+        key, value = "__hv_row_index__", "__hv_row_index___"
+        dataset = hv.Dataset(
+            self.frame({key: ["b", "a", "b", "a"], value: [1, 4, 3, 8]}),
+            kdims=[key],
+            vdims=[value],
+            datatype=["narwhals"],
+        )
+        result = dataset.aggregate(key, np.mean, spreadfn=np.std)
+        np.testing.assert_array_equal(result.dimension_values(key), ["b", "a"])
+        np.testing.assert_allclose(result.dimension_values(value), [2, 6])
+        np.testing.assert_allclose(result.dimension_values(f"{value}_std"), [1, 2])
+        assert dataset.aggregate([], np.mean) == 4
+
 
 @pa_skip
 class PyarrowNarwhalsInterfaceTests(BaseNarwhalsInterfaceTests):

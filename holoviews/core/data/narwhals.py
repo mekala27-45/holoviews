@@ -50,8 +50,6 @@ _EAGER_TYPE = {
 # Does not support drop_nulls
 _NO_DROP_NULL = [nw.Implementation.DUCKDB, nw.Implementation.IBIS, nw.Implementation.PYSPARK]
 
-_ROW_INDEX = "__hv_row_index__"
-
 
 class NarwhalsDtype:
     __slots__ = ("dtype",)
@@ -253,7 +251,13 @@ class NarwhalsInterface(Interface):
         vdims = dataset.dimensions("value", label="name")
         reindexed = cls.dframe(dataset, dimensions=cols + vdims)
         function = _AGG_FUNC_LOOKUP.get(function, function)
-        expr = getattr(nw.exclude(_ROW_INDEX), function)
+        values = nw.all()
+        if dimensions and isinstance(reindexed, nw.DataFrame):
+            row_index = "__hv_row_index__"
+            while row_index in cols or row_index in vdims or row_index in kwargs:
+                row_index += "_"
+            values = nw.exclude(row_index)
+        expr = getattr(values, function)
         expr = expr(ddof=0) if function in ("std", "var") else expr()
         if len(dimensions):
             columns = reindexed.collect_schema()
@@ -271,11 +275,11 @@ class NarwhalsInterface(Interface):
                 df = selected.group_by(cols).agg(expr, **kwargs).sort(cols)
             else:
                 df = (
-                    selected.with_row_index(_ROW_INDEX)
+                    selected.with_row_index(row_index)
                     .group_by(cols)
-                    .agg(expr, nw.col(_ROW_INDEX).min(), **kwargs)
-                    .sort(_ROW_INDEX)
-                    .drop(_ROW_INDEX)
+                    .agg(expr, nw.col(row_index).min(), **kwargs)
+                    .sort(row_index)
+                    .drop(row_index)
                 )
         else:
             df = reindexed.select(expr, **kwargs)
