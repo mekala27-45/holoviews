@@ -678,29 +678,34 @@ class HeterogeneousColumnTests(HomogeneousColumnTests):
             reduced = reduced.sort("x")
         assert_element_equal(reduced, expected)
 
-    def test_dataset_2D_aggregate_spread_fn_with_duplicates(self):
+    @pytest.mark.parametrize("spreadfn", [np.var, np.std])
+    def test_dataset_2D_aggregate_spread_fn_with_duplicates(self, spreadfn):
+        # Many groups with distinct spreads, so a spread paired with the wrong
+        # group cannot go unnoticed
+        xs = np.arange(50)
         dataset = hv.Dataset(
             self.frame(
                 {
-                    "x": np.array([0, 0, 1, 1]),
-                    "y": np.array([0, 1, 2, 3]),
-                    "z": np.array([1, 2, 3, 4]),
+                    "x": np.repeat(xs, 2),
+                    "y": np.arange(100),
+                    "z": np.column_stack([xs, 3 * xs]).ravel(),
                 }
             ),
             kdims=["x", "y"],
             vdims=["z"],
         )
-        agg = dataset.aggregate("x", function=np.mean, spreadfn=np.var)
+        agg = dataset.aggregate("x", function=np.mean, spreadfn=spreadfn)
         if self.force_sort:
             agg = agg.sort("x")
+        spread_dim = f"z_{spreadfn.__name__}"
         expected = hv.Dataset(
             {
-                "x": np.array([0, 1]),
-                "z": np.array([1.5, 3.5]),
-                "z_var": np.array([0.25, 0.25]),
+                "x": xs,
+                "z": 2.0 * xs,
+                spread_dim: np.array([spreadfn([x, 3 * x]) for x in xs]),
             },
             kdims=["x"],
-            vdims=["z", "z_var"],
+            vdims=["z", spread_dim],
         )
         assert_element_equal(agg, expected)
 

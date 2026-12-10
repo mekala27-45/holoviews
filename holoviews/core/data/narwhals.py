@@ -50,6 +50,8 @@ _EAGER_TYPE = {
 # Does not support drop_nulls
 _NO_DROP_NULL = [nw.Implementation.DUCKDB, nw.Implementation.IBIS, nw.Implementation.PYSPARK]
 
+_ROW_INDEX = "__hv_row_index__"
+
 
 class NarwhalsDtype:
     __slots__ = ("dtype",)
@@ -251,8 +253,8 @@ class NarwhalsInterface(Interface):
         vdims = dataset.dimensions("value", label="name")
         reindexed = cls.dframe(dataset, dimensions=cols + vdims)
         function = _AGG_FUNC_LOOKUP.get(function, function)
-        expr = getattr(nw.all(), function)
-        expr = expr(ddof=0) if function == "var" else expr()
+        expr = getattr(nw.exclude(_ROW_INDEX), function)
+        expr = expr(ddof=0) if function in ("std", "var") else expr()
         if len(dimensions):
             columns = reindexed.collect_schema()
             if function in ["len"]:
@@ -262,8 +264,19 @@ class NarwhalsInterface(Interface):
                     k for k, v in columns.items() if isinstance(v, nw.dtypes.NumericType)
                 ]
             all_cols = list(set(numeric_cols) | set(cols))
-            grouped = reindexed.select(all_cols).group_by(cols)
-            df = grouped.agg(expr, **kwargs)
+            selected = reindexed.select(all_cols)
+            # group_by does not guarantee the group order, and Dataset.aggregate
+            # pairs the function and spreadfn results by position
+            if isinstance(selected, nw.LazyFrame):
+                df = selected.group_by(cols).agg(expr, **kwargs).sort(cols)
+            else:
+                df = (
+                    selected.with_row_index(_ROW_INDEX)
+                    .group_by(cols)
+                    .agg(expr, nw.col(_ROW_INDEX).min(), **kwargs)
+                    .sort(_ROW_INDEX)
+                    .drop(_ROW_INDEX)
+                )
         else:
             df = reindexed.select(expr, **kwargs)
 

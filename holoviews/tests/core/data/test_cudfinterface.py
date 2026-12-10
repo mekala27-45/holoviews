@@ -48,7 +48,7 @@ class cuDFInterfaceTests(HeterogeneousColumnTests, InterfaceTests):
 
     @pytest.mark.xfail(reason="cuDF does not support variance aggregation")
     def test_dataset_2D_aggregate_spread_fn_with_duplicates(self):
-        super().test_dataset_2D_aggregate_spread_fn_with_duplicates()
+        super().test_dataset_2D_aggregate_spread_fn_with_duplicates(np.var)
 
     def test_dataset_mixed_type_range(self):
         ds = hv.Dataset((["A", "B", "C", None],), "A")
