@@ -182,8 +182,8 @@ class NarwhalsInterface(Interface):
         is_lazy = isinstance(dataset.data, nw.LazyFrame)
         df_column = dataset.data.select(name)
         if util.dtype_kind(dtype) == "O":
-            df_column = df_column.sort(by=name)
-            cmin, cmax = df_column.head(0), df_column.tail(0)
+            df_column = df_column.filter(~nw.col(name).is_null()).sort(by=name)
+            cmin, cmax = df_column.head(1), df_column.tail(1)
             if is_lazy:
                 cmin, cmax = cmin.collect(), cmax.collect()
             if not len(cmin):
