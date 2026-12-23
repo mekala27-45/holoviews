@@ -1012,6 +1012,16 @@ class TestElementPlot(LoggingComparison, TestBokehPlot):
         el = hv.Curve(df)
         assert isinstance(hv.render(el).below[0], TimedeltaAxis)
 
+    @pl_skip
+    def test_categorical_axis_polars(self):
+        df = pl.DataFrame({"x": ["b", "a", "c"], "y": [1, 2, 3]}).with_columns(
+            pl.col("x").cast(pl.Categorical)
+        )
+        plot = bokeh_renderer.get_plot(hv.Scatter(df, "x", "y"))
+        x_range = plot.handles["x_range"]
+        assert isinstance(x_range, FactorRange)
+        assert x_range.factors == ["b", "a", "c"]
+
 
 @pytest.mark.usefixtures("bokeh_backend")
 @pytest.mark.skipif(not BOKEH_GE_3_4_0, reason="requires Bokeh >= 3.4")

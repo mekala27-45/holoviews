@@ -138,6 +138,12 @@ class BaseNarwhalsInterfaceTests(HeterogeneousColumnTests, InterfaceTests):
         )
         assert ds.range("Date") == (dt64[0], dt64[-1])
 
+    def test_dataset_range_categorical(self):
+        df = nw.from_native(self.frame({"x": ["b", None, "a", "c"], "y": [1, 2, 3, 4]}))
+        df = df.with_columns(nw.col("x").cast(nw.Categorical))
+        ds = hv.Dataset(df, "x", "y")
+        assert ds.range("x") == ("a", "c")
+
     @pytest.mark.filterwarnings(
         "ignore:Downcasting object dtype arrays on .fillna, .ffill, .bfill is deprecated:FutureWarning"
     )
@@ -240,6 +246,10 @@ class DaskNarwhalsLazyInterfaceTests(BaseNarwhalsLazyInterfaceTests):
     def frame(self, *args, **kwargs):
         return dd.from_pandas(pd.DataFrame(*args, **kwargs), npartitions=2)
 
+    @pytest.mark.skip(reason="Casting to Categorical is not supported")
+    def test_dataset_range_categorical(self):
+        super().test_dataset_range_categorical()
+
 
 @ibis_skip
 @pytest.mark.filterwarnings(r"ignore:The 'future\.infer_string' option is deprecated")
@@ -256,6 +266,10 @@ class IbisNarwhalsLazyInterfaceTests(BaseNarwhalsLazyInterfaceTests):
 
     def frame(self, *args, **kwargs):
         return ibis.memtable(*args, **kwargs)
+
+    @pytest.mark.skip(reason="Casting to Categorical is not supported")
+    def test_dataset_range_categorical(self):
+        super().test_dataset_range_categorical()
 
     def test_dataset_get_dframe_by_dimension(self):
         df = self.dataset_hm.dframe(["x"])
@@ -288,6 +302,10 @@ class DuckdbNarwhalsLazyInterfaceTests(BaseNarwhalsLazyInterfaceTests):
 
     def frame(self, *args, **kwargs):
         return duckdb.from_arrow(pa.table(*args, **kwargs))
+
+    @pytest.mark.skip(reason="Casting to Categorical is not supported")
+    def test_dataset_range_categorical(self):
+        super().test_dataset_range_categorical()
 
     def test_dataset_get_dframe_by_dimension(self):
         df = self.dataset_hm.dframe(["x"])
